@@ -33,6 +33,9 @@ final class SizeTracker {
 
     private final MemoizationList<Double> lengths;
 
+    /** The function {@link #lengths} maps each cell with: its preferred length at the current breadth. */
+    private final Val<Function<Cell<?, ?>, Double>> lengthFn;
+
     /** Stores either null or the average length of the cells' nodes currently displayed in the viewport */
     private final Val<Double> averageLengthEstimate;
 
@@ -64,8 +67,7 @@ final class SizeTracker {
                 viewportBounds,
                 (a, b) -> Math.max(a, orientation.breadth(b)));
 
-        Val<Function<Cell<?, ?>, Double>> lengthFn;
-        lengthFn = (orientation instanceof HorizontalHelper ? breadthForCells : avoidFalseInvalidations(breadthForCells))
+        this.lengthFn = (orientation instanceof HorizontalHelper ? breadthForCells : avoidFalseInvalidations(breadthForCells))
                 .map(breadth -> cell -> orientation.prefLength(cell, breadth));
 
         this.lengths = cells.mapDynamic(lengthFn).memoize();
@@ -187,9 +189,42 @@ final class SizeTracker {
         return breadthForCells.getValue();
     }
 
+    /** Drops the memoized size of the cell at {@code itemIndex}, so the next layout measures it again. */
     public void forgetSizeOf(int itemIndex) {
         breadths.forget(itemIndex, itemIndex + 1);
         lengths.forget(itemIndex, itemIndex + 1);
+    }
+
+    /**
+     * Like {@link #forgetSizeOf(int)}, but keeps the memoized size of the cell at {@code itemIndex} when it did
+     * not change.
+     *
+     * <p>If the cell already has memoized sizes, it is measured again here and the memoized sizes are kept when
+     * neither its minimum breadth nor its length changed. A cell whose layout is dirty often keeps its size (for
+     * example a restyled line of text), and forgetting its size results in the size estimates of the whole
+     * flow being recalculated.
+     *
+     * <p>Note that a cell whose size did change is measured twice, here and again by the next layout.
+     * This is currently deemed acceptable because it only happens when a displayed cell changes size
+     * in place (such as a font change), and then only a viewport's worth of cells are ever measured.
+     */
+    public void forgetSizeIfChanged(int itemIndex) {
+        if (!sizeUnchanged(itemIndex)) {
+            forgetSizeOf(itemIndex);
+        }
+    }
+
+    /** True when the cell at {@code itemIndex} has memoized sizes and measuring it again gives the same ones. */
+    private boolean sizeUnchanged(int itemIndex) {
+        if (!cells.isMemoized(itemIndex) || !breadths.isMemoized(itemIndex) || !lengths.isMemoized(itemIndex)) {
+            return false;
+        }
+        Cell<?, ?> cell = cells.get(itemIndex);
+        // A changed minimum breadth can change the breadth every cell is laid out at, and with it every length.
+        if (Double.compare(breadths.get(itemIndex), orientation.minBreadth(cell)) != 0) {
+            return false;
+        }
+        return Double.compare(lengths.get(itemIndex), lengthFn.getValue().apply(cell)) == 0;
     }
 
     public double lengthFor(int itemIndex) {
