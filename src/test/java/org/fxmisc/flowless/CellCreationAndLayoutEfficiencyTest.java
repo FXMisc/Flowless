@@ -71,6 +71,90 @@ public class CellCreationAndLayoutEfficiencyTest extends FlowlessTestBase {
         assertEquals(0, cellLayouts.getAndReset());
     }
 
+    // Initially items 0 to 24 are in the viewport.
+
+    @Test
+    public void refreshing_cells_in_viewport_creates_and_lays_them_out_once() {
+        // refresh cells in the viewport
+        interact(() -> flow.refreshCells(10,12));
+        assertEquals(2, cellCreations.getAndReset());
+        assertEquals(2, cellLayouts.getAndReset());
+    }
+
+    @Test
+    public void refreshing_cells_across_end_of_viewport_only_creates_and_lays_out_visible_ones() {
+        // refresh 10 cells, 5 in and 5 outside the viewport
+        interact(() -> flow.refreshCells(20,30));
+        assertEquals(5, cellCreations.getAndReset());
+        assertEquals(5, cellLayouts.getAndReset());
+    }
+
+    @Test
+    public void refreshing_cells_across_start_of_viewport_only_creates_and_lays_out_visible_ones() {
+        interact(() -> flow.showAsFirst(40));
+        cellCreations.reset();
+        cellLayouts.reset();
+
+        // refresh 10 cells, 5 above and 5 in the viewport
+        interact(() -> flow.refreshCells(35,45));
+        assertEquals(5, cellCreations.getAndReset());
+        assertEquals(5, cellLayouts.getAndReset());
+    }
+
+    @Test
+    public void refreshing_exactly_the_viewport_creates_and_lays_out_all_visible_cells_once() {
+        interact(() -> flow.refreshCells(0,25));
+        assertEquals(25, cellCreations.getAndReset());
+        assertEquals(25, cellLayouts.getAndReset());
+    }
+
+    @Test
+    public void refreshing_a_range_larger_than_the_viewport_only_creates_and_lays_out_visible_ones() {
+        interact(() -> flow.showAsFirst(40));
+        cellCreations.reset();
+        cellLayouts.reset();
+
+        interact(() -> flow.refreshCells(0, items.size()));
+        assertEquals(25, cellCreations.getAndReset());
+        assertEquals(25, cellLayouts.getAndReset());
+    }
+
+    @Test
+    public void refreshing_with_indices_beyond_the_items_bounds_only_creates_and_lays_out_visible_ones() {
+        interact(() -> flow.refreshCells(-10, items.size() + 10));
+        assertEquals(25, cellCreations.getAndReset());
+        assertEquals(25, cellLayouts.getAndReset());
+    }
+
+    @Test
+    public void refreshing_cells_entirely_outside_viewport_does_not_create_or_lay_out_cells() {
+        // after the viewport
+        interact(() -> flow.refreshCells(30,40));
+        assertEquals(0, cellCreations.getAndReset());
+        assertEquals(0, cellLayouts.getAndReset());
+
+        // before the viewport
+        interact(() -> flow.showAsFirst(40));
+        cellCreations.reset();
+        cellLayouts.reset();
+        interact(() -> flow.refreshCells(10,20));
+        assertEquals(0, cellCreations.getAndReset());
+        assertEquals(0, cellLayouts.getAndReset());
+    }
+
+    @Test
+    public void refreshing_an_empty_range_does_nothing() {
+        // from == to
+        interact(() -> flow.refreshCells(10,10));
+        assertEquals(0, cellCreations.getAndReset());
+        assertEquals(0, cellLayouts.getAndReset());
+
+        // from > to
+        interact(() -> flow.refreshCells(12,10));
+        assertEquals(0, cellCreations.getAndReset());
+        assertEquals(0, cellLayouts.getAndReset());
+    }
+
     @Test
     public void deleting_an_item_in_viewport_only_creates_and_lays_out_cell_once() {
         // delete an item in the middle of the viewport
