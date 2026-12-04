@@ -201,9 +201,12 @@ final class SizeTracker {
      *
      * <p>If the cell already has memoized sizes, it is measured again here and the memoized sizes are kept when
      * neither its minimum breadth nor its length changed. A cell whose layout is dirty often keeps its size (for
-     * example a restyled line of text), and forgetting it is not cheap: the forget and the re-measurement that
-     * follows each splice the memoized size lists and their reductions, and invalidate the average length
-     * estimate, whose recomputation forces the length of every displayed cell again.
+     * example a restyled line of text), and forgetting its size results in the size estimates of the whole
+     * flow being recalculated.
+     *
+     * <p>Note that a cell whose size did change is measured twice, here and again by the next layout.
+     * This is currently deemed acceptable because it only happens when a displayed cell changes size
+     * in place (such as a font change), and then only a viewport's worth of cells are ever measured.
      */
     public void forgetSizeIfChanged(int itemIndex) {
         if (!sizeUnchanged(itemIndex)) {
