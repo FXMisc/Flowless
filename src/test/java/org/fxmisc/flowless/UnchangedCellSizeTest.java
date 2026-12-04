@@ -37,35 +37,42 @@ public class UnchangedCellSizeTest extends FlowlessTestBase {
         stage.show();
     }
 
+    private double heightEstimate() {
+        double[] estimate = {0};
+        interact(() -> estimate[0] = flow.totalHeightEstimateProperty().getValue());
+        return estimate[0];
+    }
+
     private int countInvalidationsWhile(Runnable action) {
         int[] count = {0};
-        Subscription sub = flow.totalHeightEstimateProperty().observeInvalidations(old -> count[0]++);
+        Subscription[] sub = {null};
+        interact(() -> sub[0] = flow.totalHeightEstimateProperty().observeInvalidations(old -> count[0]++));
         interact(() -> {
             action.run();
             flow.layout();
         });
-        interact(sub::unsubscribe);
+        interact(() -> sub[0].unsubscribe());
         return count[0];
     }
 
     @Test
     public void relayout_of_cells_with_unchanged_size_keeps_the_height_estimate() {
-        double before = flow.totalHeightEstimateProperty().getValue();
+        double before = heightEstimate();
         int invalidations = countInvalidationsWhile(
                 () -> flow.visibleCells().forEach(cell -> cell.getNode().requestLayout()));
         assertEquals(0, invalidations);
-        assertEquals(before, flow.totalHeightEstimateProperty().getValue(), 0.0);
+        assertEquals(before, heightEstimate(), 0.0);
     }
 
     @Test
     public void relayout_of_a_cell_whose_size_changed_updates_the_height_estimate() {
-        double before = flow.totalHeightEstimateProperty().getValue();
+        double before = heightEstimate();
         int invalidations = countInvalidationsWhile(() -> {
             Region node = flow.visibleCells().get(3).getNode();
             node.setPrefHeight(48.0);
             node.requestLayout();
         });
         assertTrue(invalidations > 0);
-        assertTrue(flow.totalHeightEstimateProperty().getValue() > before);
+        assertTrue(heightEstimate() > before);
     }
 }

@@ -189,8 +189,15 @@ final class SizeTracker {
         return breadthForCells.getValue();
     }
 
+    /** Drops the memoized size of the cell at {@code itemIndex}, so the next layout measures it again. */
+    public void forgetSizeOf(int itemIndex) {
+        breadths.forget(itemIndex, itemIndex + 1);
+        lengths.forget(itemIndex, itemIndex + 1);
+    }
+
     /**
-     * Drops the memoized size of the cell at {@code itemIndex}, so the next layout measures it again.
+     * Like {@link #forgetSizeOf(int)}, but keeps the memoized size of the cell at {@code itemIndex} when it did
+     * not change.
      *
      * <p>If the cell already has memoized sizes, it is measured again here and the memoized sizes are kept when
      * neither its minimum breadth nor its length changed. A cell whose layout is dirty often keeps its size (for
@@ -198,12 +205,10 @@ final class SizeTracker {
      * follows each splice the memoized size lists and their reductions, and invalidate the average length
      * estimate, whose recomputation forces the length of every displayed cell again.
      */
-    public void forgetSizeOf(int itemIndex) {
-        if (sizeUnchanged(itemIndex)) {
-            return;
+    public void forgetSizeIfChanged(int itemIndex) {
+        if (!sizeUnchanged(itemIndex)) {
+            forgetSizeOf(itemIndex);
         }
-        breadths.forget(itemIndex, itemIndex + 1);
-        lengths.forget(itemIndex, itemIndex + 1);
     }
 
     /** True when the cell at {@code itemIndex} has memoized sizes and measuring it again gives the same ones. */
