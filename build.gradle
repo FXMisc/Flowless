@@ -36,6 +36,15 @@ dependencies {
     testImplementation "org.testfx:openjfx-monocle:8u76-b04"
 }
 
+tasks.withType(Test).configureEach {
+    jvmArgs = [
+        '--add-opens', 'javafx.graphics/com.sun.javafx.application=ALL-UNNAMED',
+        '--add-opens', 'javafx.graphics/com.sun.glass.ui=ALL-UNNAMED',
+        '--add-opens', 'javafx.graphics/com.sun.javafx.scene=ALL-UNNAMED',
+        '--add-opens', 'javafx.controls/com.sun.javafx.scene.control=ALL-UNNAMED'
+    ]
+}
+
 jar {
     manifest {
         attributes(
