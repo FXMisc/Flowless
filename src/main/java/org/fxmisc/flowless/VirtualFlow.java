@@ -222,13 +222,22 @@ public class VirtualFlow<T, C extends Cell<T, ?>> extends Region implements Virt
     }
 
     /**
-     * This is a noop on non visible items. For reusable Cells this will cause
-     * updateItem to be invoked on the next available pooled Cell. If a Cell is
-     * not available or reusable, a new Cell is created via the cell factory.
+     * Refreshes the cells of the items in the given range without the items themselves changing, for when the
+     * way an item is displayed depends on something other than the item (for example the items around it).
+     *
+     * <p>Visible cells in the range are replaced: for reusable Cells, updateItem is invoked on the next available
+     * pooled Cell, otherwise a new Cell is created via the cell factory. The new cells are measured again, so
+     * they may differ in size from the ones they replace. For items in the range that are not visible, only
+     * their memoized sizes are dropped, so they are measured again when they are next displayed.
+     *
+     * <p>Indices outside of the items' bounds are ignored, and an empty range ({@code fromIndex >= toIndex})
+     * does nothing.
+     *
      * @param fromIndex - the start index, inclusive.
      * @param toIndex - the end index, exclusive.
      */
     public void refreshCells(int fromIndex, int toIndex) {
+        sizeTracker.forgetSizesOf(fromIndex, toIndex);
         cellListManager.refreshCells(fromIndex, toIndex);
     }
 

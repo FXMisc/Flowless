@@ -191,8 +191,20 @@ final class SizeTracker {
 
     /** Drops the memoized size of the cell at {@code itemIndex}, so the next layout measures it again. */
     public void forgetSizeOf(int itemIndex) {
-        breadths.forget(itemIndex, itemIndex + 1);
-        lengths.forget(itemIndex, itemIndex + 1);
+        forgetSizesOf(itemIndex, itemIndex + 1);
+    }
+
+    /**
+     * Drops the memoized sizes of the cells from {@code fromItem} (inclusive) to {@code toItem} (exclusive), so
+     * they are measured again the next time they are needed. The range is clamped to the items' bounds.
+     */
+    public void forgetSizesOf(int fromItem, int toItem) {
+        fromItem = Math.max(fromItem, 0);
+        toItem = Math.min(toItem, cells.size());
+        if (fromItem < toItem) {
+            breadths.forget(fromItem, toItem);
+            lengths.forget(fromItem, toItem);
+        }
     }
 
     /**

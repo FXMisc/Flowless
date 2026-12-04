@@ -78,17 +78,12 @@ final class CellListManager<T, C extends Cell<T, ? extends Node>> {
     }
 
     /**
-     * This is a noop on non visible items. For reusable Cells this will cause
-     * updateItem to be invoked on the next available pooled Cell. If a Cell is
-     * not available or reusable, a new Cell is created via the cell factory.
+     * Drops the cells in the given range that are currently present, so that the next layout gets new ones from
+     * the cell pool or the cell factory. This is a noop for items that are not present, and for an empty range.
      * @param fromItem - the start index, inclusive.
      * @param toItem - the end index, exclusive.
      */
     public void refreshCells(int fromItem, int toItem) {
-        if (fromItem >= toItem) throw new IllegalArgumentException(
-            String.format("To must be greater than from. from=%s to=%s", fromItem, toItem)
-        );
-
         IndexRange memorizedRange = cells.getMemoizedItemsRange();
         fromItem = Math.max( fromItem, memorizedRange.getStart() );
         toItem = Math.min( toItem, memorizedRange.getEnd() );
