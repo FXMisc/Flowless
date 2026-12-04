@@ -7,10 +7,10 @@ buildscript {
 plugins {
     id 'java-library'
     id 'eclipse'
-    id 'biz.aQute.bnd.builder' version '5.3.0' // OSGi
+    id 'biz.aQute.bnd.builder' version '7.1.0' // OSGi
     // OSGi bundle is configured through the bnd.bnd file
     id 'com.vanniktech.maven.publish' version '0.34.0'
-    id 'org.openjfx.javafxplugin' version '0.0.13'
+    id 'org.openjfx.javafxplugin' version '0.1.0'
 }
 
 version = '0.7.5-SNAPSHOT'
@@ -34,6 +34,15 @@ dependencies {
         exclude(group: "junit", module: "junit")
     }
     testImplementation "org.testfx:openjfx-monocle:8u76-b04"
+}
+
+tasks.withType(Test).configureEach {
+    jvmArgs = [
+        '--add-opens', 'javafx.graphics/com.sun.javafx.application=ALL-UNNAMED',
+        '--add-opens', 'javafx.graphics/com.sun.glass.ui=ALL-UNNAMED',
+        '--add-opens', 'javafx.graphics/com.sun.javafx.scene=ALL-UNNAMED',
+        '--add-opens', 'javafx.controls/com.sun.javafx.scene.control=ALL-UNNAMED'
+    ]
 }
 
 jar {
