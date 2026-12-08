@@ -1,5 +1,12 @@
 # Change Log
 
+## [v0.7.5](https://github.com/FXMisc/Flowless/tree/v0.7.5) (2026-12-08)
+[Full Changelog](https://github.com/FXMisc/Flowless/compare/v0.7.4...v0.7.5)
+
+- Keep a dirty cell's memoized size when it measures the same [\#139](https://github.com/FXMisc/Flowless/pull/139) ([AdrianDeLeon](https://github.com/adriandeleon))
+
+- Added VirtualFlow refreshCells method [\#135](https://github.com/FXMisc/Flowless/pull/135) ([Jugen](https://github.com/Jugen))
+
 ## [v0.7.4](https://github.com/FXMisc/Flowless/tree/v0.7.4) (2025-03-25)
 [Full Changelog](https://github.com/FXMisc/Flowless/compare/v0.7.3...v0.7.4)
 
