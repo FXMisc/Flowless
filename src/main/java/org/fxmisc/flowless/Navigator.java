@@ -71,7 +71,7 @@ extends Region implements TargetPositionVisitor {
             int j = cells.indexOfMemoizedItem(i);
             Node node = cells.get(j).getNode();
             if(node instanceof Parent && ((Parent) node).isNeedsLayout()) {
-                sizeTracker.forgetSizeOf(j);
+                sizeTracker.forgetSizeIfChanged(j);
             }
         }
 

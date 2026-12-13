@@ -75,7 +75,7 @@ Include Flowless in your project
 
 | Group ID            | Artifact ID | Version |
 | :---------:         | :---------: | :-----: |
-| org.fxmisc.flowless | flowless    | 0.7.4   |
+| org.fxmisc.flowless | flowless    | 0.7.5   |
 
 [![Maven Central](https://maven-badges.herokuapp.com/maven-central/org.fxmisc.flowless/flowless/badge.svg)](https://maven-badges.herokuapp.com/maven-central/org.fxmisc.flowless/flowless)
 
@@ -83,21 +83,21 @@ Include Flowless in your project
 
 ```groovy
 dependencies {
-    implementation group: 'org.fxmisc.flowless', name: 'flowless', version: '0.7.4'
+    implementation group: 'org.fxmisc.flowless', name: 'flowless', version: '0.7.5'
 }
 ```
 
 #### Sbt example
 
 ```scala
-libraryDependencies += "org.fxmisc.flowless" % "flowless" % "0.7.4"
+libraryDependencies += "org.fxmisc.flowless" % "flowless" % "0.7.5"
 ```
 
 #### Manual download
 
-Download the [0.7.4 jar](https://github.com/FXMisc/Flowless/releases/tag/v0.7.4) and place it on your classpath.
+Download the [0.7.5 jar](https://github.com/FXMisc/Flowless/releases/tag/v0.7.5) and place it on your classpath.
 
 Documentation
 -------------
 
-[Javadoc](https://fxmisc.github.io/flowless/javadoc/0.7.0/org/fxmisc/flowless/package-summary.html)
+[Javadoc](https://fxmisc.github.io/flowless/javadoc/0.7.5/org/fxmisc/flowless/package-summary.html)
