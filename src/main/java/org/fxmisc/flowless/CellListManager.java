@@ -5,6 +5,7 @@ import java.util.function.Function;
 
 import javafx.collections.ObservableList;
 import javafx.scene.Node;
+import javafx.scene.control.IndexRange;
 import javafx.scene.input.ScrollEvent;
 
 import org.reactfx.EventStreams;
@@ -66,11 +67,30 @@ final class CellListManager<T, C extends Cell<T, ? extends Node>> {
     }
 
     public Optional<C> getCellIfPresent(int itemIndex) {
+        if (itemIndex>=cells.size()||itemIndex<0) {
+           return Optional.empty();
+        }
         return cells.getIfMemoized(itemIndex); // getIfMemoized() may throw
     }
 
     public C getCell(int itemIndex) {
         return cells.get(itemIndex);
+    }
+
+    /**
+     * Drops the cells in the given range that are currently present, so that the next layout gets new ones from
+     * the cell pool or the cell factory. This is a noop for items that are not present, and for an empty range.
+     * @param fromItem - the start index, inclusive.
+     * @param toItem - the end index, exclusive.
+     */
+    public void refreshCells(int fromItem, int toItem) {
+        IndexRange memorizedRange = cells.getMemoizedItemsRange();
+        fromItem = Math.max( fromItem, memorizedRange.getStart() );
+        toItem = Math.min( toItem, memorizedRange.getEnd() );
+
+        if (fromItem < toItem) {
+            cells.forget(fromItem, toItem);
+        }
     }
 
     /**
@@ -81,9 +101,14 @@ final class CellListManager<T, C extends Cell<T, ? extends Node>> {
      */
     public void cropTo(int fromItem, int toItem) {
         fromItem = Math.max(fromItem, 0);
-        toItem = Math.min(toItem, cells.size());
-        cells.forget(0, fromItem);
-        cells.forget(toItem, cells.size());
+        toItem = Math.max(Math.min(toItem, cells.size()), 0);
+        IndexRange memorizedRange = cells.getMemoizedItemsRange();
+        if (memorizedRange.getStart() < fromItem) {
+            cells.forget(0, fromItem);
+        }
+        if (memorizedRange.getEnd() > toItem) {
+            cells.forget(toItem, cells.size());
+        }
     }
 
     private C cellForItem(T item) {

@@ -71,7 +71,7 @@ extends Region implements TargetPositionVisitor {
             int j = cells.indexOfMemoizedItem(i);
             Node node = cells.get(j).getNode();
             if(node instanceof Parent && ((Parent) node).isNeedsLayout()) {
-                sizeTracker.forgetSizeOf(j);
+                sizeTracker.forgetSizeIfChanged(j);
             }
         }
 
@@ -96,7 +96,10 @@ extends Region implements TargetPositionVisitor {
      * and re-lays out the viewport
      */
     public void scrollCurrentPositionBy(double delta) {
-        targetPosition = currentPosition.scrollBy(delta);
+        // delta needs rounding otherwise thin lines appear between cells,
+        // notably when scrolling with a mouse or using a scroll bar and
+        // usually only visible when cells have dark backgrounds/borders.
+        targetPosition = currentPosition.scrollBy(Math.round(delta));
         requestLayout();
     }
 
@@ -127,14 +130,24 @@ extends Region implements TargetPositionVisitor {
 
     @Override
     public void visit(StartOffStart targetPosition) {
-        placeStartAtMayCrop(targetPosition.itemIndex, targetPosition.offsetFromStart);
+        cropToNeighborhoodOf( targetPosition.itemIndex );  // Fix for issue #70 (!)
+        positioner.placeStartAt( targetPosition.itemIndex, targetPosition.offsetFromStart );
         fillViewportFrom(targetPosition.itemIndex);
     }
 
     @Override
     public void visit(EndOffEnd targetPosition) {
-        placeEndOffEndMayCrop(targetPosition.itemIndex, targetPosition.offsetFromEnd);
+        cropToNeighborhoodOf( targetPosition.itemIndex );  // Related to issue #70 (?)
+        positioner.placeEndFromEnd( targetPosition.itemIndex, targetPosition.offsetFromEnd );
         fillViewportFrom(targetPosition.itemIndex);
+    }
+
+    private void cropToNeighborhoodOf( int itemIndex ) {
+        int begin = Math.max( 0, getFirstVisibleIndex() );
+        int end = Math.max( itemIndex, getLastVisibleIndex() );
+        positioner.cropTo( Math.min( begin, itemIndex ), end+1 );
+        // Needed for correct layout in some situations
+        sizeTracker.getAverageLengthEstimate();
     }
 
     @Override

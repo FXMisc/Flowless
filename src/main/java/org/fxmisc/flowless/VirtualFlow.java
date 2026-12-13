@@ -241,6 +241,26 @@ public class VirtualFlow<T, C extends Cell<T, ?>> extends Region implements Virt
     }
 
     /**
+     * Refreshes the cells of the items in the given range without the items themselves changing, for when the
+     * way an item is displayed depends on something other than the item (for example the items around it).
+     *
+     * <p>Visible cells in the range are replaced: for reusable Cells, updateItem is invoked on the next available
+     * pooled Cell, otherwise a new Cell is created via the cell factory. The new cells are measured again, so
+     * they may differ in size from the ones they replace. For items in the range that are not visible, only
+     * their memoized sizes are dropped, so they are measured again when they are next displayed.
+     *
+     * <p>Indices outside of the items' bounds are ignored, and an empty range ({@code fromIndex >= toIndex})
+     * does nothing.
+     *
+     * @param fromIndex - the start index, inclusive.
+     * @param toIndex - the end index, exclusive.
+     */
+    public void refreshCells(int fromIndex, int toIndex) {
+        sizeTracker.forgetSizesOf(fromIndex, toIndex);
+        cellListManager.refreshCells(fromIndex, toIndex);
+    }
+
+    /**
      * This method calls {@link #layout()} as a side-effect to insure
      * that the VirtualFlow is up-to-date in light of any changes
      */
@@ -576,7 +596,7 @@ public class VirtualFlow<T, C extends Cell<T, ?>> extends Region implements Virt
         double total = totalLengthEstimateProperty().getOrElse(0.0);
         double length = sizeTracker.getViewportLength();
         double max = Math.max(total - length, 0);
-        double current = lengthOffsetEstimate.getValue();
+        double current = Math.round(lengthOffsetEstimate.getValue());
 
         if(pixels > max) pixels = max;
         if(pixels < 0) pixels = 0;

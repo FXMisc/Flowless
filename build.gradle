@@ -1,52 +1,56 @@
 buildscript {
     repositories {
         mavenCentral()
-        // Needed only for SNAPSHOT versions
-        maven { url "http://oss.sonatype.org/content/repositories/snapshots/" }
-    }
-    dependencies {
-        classpath "io.codearte.gradle.nexus:gradle-nexus-staging-plugin:0.11.0"
     }
 }
 
-version = '0.6.2-SNAPSHOT'
-
-apply plugin: 'java'
-apply plugin: 'eclipse'
-apply plugin: 'osgi'
-apply plugin: 'maven'
-apply plugin: 'signing'
-apply plugin: 'io.codearte.nexus-staging'
-
-buildscript {
-    repositories {
-        jcenter()
-    }
-
-    dependencies {
-        classpath 'org.gradle.api.plugins:gradle-nexus-plugin:0.7.1'
-    }
+plugins {
+    id 'java-library'
+    id 'eclipse'
+    id 'biz.aQute.bnd.builder' version '7.1.0' // OSGi
+    // OSGi bundle is configured through the bnd.bnd file
+    id 'com.vanniktech.maven.publish' version '0.34.0'
+    id 'org.openjfx.javafxplugin' version '0.1.0'
 }
+
+version = '0.7.6-SNAPSHOT'
 
 repositories {
     mavenCentral()
-    jcenter()
 }
 
-sourceCompatibility = '1.8'
-targetCompatibility = '1.8'
+compileJava {
+    options.release = 9
+}
 
 group = 'org.fxmisc.flowless'
 project.archivesBaseName = 'flowless'
 
 dependencies {
-    compile 'org.reactfx:reactfx:2.0-M5'
-    testCompile group: 'junit', name: 'junit', version: '4.12'
-    testCompile "org.testfx:testfx-core:4.0.11-alpha"
-    testCompile ("org.testfx:testfx-junit:4.0.11-alpha") {
+    implementation 'org.reactfx:reactfx:2.0-M5'
+    testImplementation group: 'junit', name: 'junit', version: '4.12'
+    testImplementation "org.testfx:testfx-core:4.0.11-alpha"
+    testImplementation ("org.testfx:testfx-junit:4.0.11-alpha") {
         exclude(group: "junit", module: "junit")
     }
-    testCompile "org.testfx:openjfx-monocle:8u76-b04"
+    testImplementation "org.testfx:openjfx-monocle:8u76-b04"
+}
+
+tasks.withType(Test).configureEach {
+    jvmArgs = [
+        '--add-opens', 'javafx.graphics/com.sun.javafx.application=ALL-UNNAMED',
+        '--add-opens', 'javafx.graphics/com.sun.glass.ui=ALL-UNNAMED',
+        '--add-opens', 'javafx.graphics/com.sun.javafx.scene=ALL-UNNAMED',
+        '--add-opens', 'javafx.controls/com.sun.javafx.scene.control=ALL-UNNAMED'
+    ]
+}
+
+jar {
+    manifest {
+        attributes(
+            'Automatic-Module-Name': 'org.fxmisc.flowless'
+        )
+    }
 }
 
 javadoc {
@@ -58,91 +62,79 @@ javadoc {
 
     options.links = [
             // resolve links to Java and JavaFX Javadocs
-            'http://docs.oracle.com/javase/8/docs/api/',
-            'http://docs.oracle.com/javase/8/javafx/api/',
+            'http://docs.oracle.com/javase/9/docs/api/',
+            'http://docs.oracle.com/javase/9/javafx/api/',
 
             // resolve links to ReactFX
-            'http://www.reactfx.org/javadoc/2.0-M5/'
+            'https://www.javadoc.io/doc/org.reactfx/reactfx/2.0-M5/'
     ]
 }
 
+javafx {
+    version = '11'
+    modules = ['javafx.controls']
+    def taskNames = gradle.getStartParameter().getTaskNames()
+    // Prevent pom & module.json from containing JavaFX runtime dependencies
+    if ( taskNames.stream().anyMatch( t -> t.startsWith('pub') ) ) {
+        configuration = 'compileOnly'
+    }
+}
+
 task fatJar(type: Jar, dependsOn: classes) {
-    appendix = 'fat'
+    archiveAppendix = 'fat'
+    manifest.attributes( 'Automatic-Module-Name': 'org.fxmisc.flowless' )
     from sourceSets.main.output
-    from { configurations.compile.collect { it.isDirectory() ? it : zipTree(it) } }
+    from { configurations.compileClasspath.collect { it.isDirectory() ? it : zipTree(it) } }
+    excludes = [ 'module-info.class',  // block module-info files from other jars
+        '*.dll','javafx*','javafx/',   // block inclusion of javafx files
+        'com/'                         // block com/sun/* files
+    ]
 }
 
 task javadocJar(type: Jar, dependsOn: javadoc) {
-    classifier = 'javadoc'
+    archiveClassifier = 'javadoc'
     from 'build/docs/javadoc'
 }
 
 task sourcesJar(type: Jar) {
     from sourceSets.main.allSource
-    classifier = 'sources'
+    archiveClassifier = 'sources'
 }
 
-artifacts {
-    archives jar
-
-    archives javadocJar
-    archives sourcesJar
-}
-
-signing {
-    sign configurations.archives
-}
-
-signArchives.onlyIf {
-    project.hasProperty('signing.keyId') && project.hasProperty('signing.password') && project.hasProperty('signing.secretKeyRingFile')
-}
-
-def doUploadArchives = project.hasProperty('sonatypeUsername') && project.hasProperty('sonatypePassword')
-
-if(doUploadArchives) {
-    uploadArchives {
-        repositories.mavenDeployer {
-            beforeDeployment { MavenDeployment deployment -> signing.signPom(deployment) }
-
-            repository(url: "https://oss.sonatype.org/service/local/staging/deploy/maven2/") {
-                authentication(userName: sonatypeUsername, password: sonatypePassword)
-            }
-
-            snapshotRepository(url: 'https://oss.sonatype.org/content/repositories/snapshots') {
-                authentication(userName: sonatypeUsername, password: sonatypePassword)
-            }
-
-            pom.project {
-                name 'Flowless'
-                description 'Efficient VirtualFlow for JavaFX.'
-                url 'http://www.fxmisc.org/flowless/'
-                packaging 'jar'
-                licenses {
-                    license {
-                        name 'The BSD 2-Clause License'
-                        url 'http://opensource.org/licenses/BSD-2-Clause'
-                        distribution 'repo'
-                    }
-                }
-                scm {
-                    url 'scm:git@github.com:FXMisc/Flowless.git'
-                    connection 'scm:git@github.com:FXMisc/Flowless.git'
-                    developerConnection 'scm:git@github.com:FXMisc/Flowless.git'
-                }
-                developers {
-                    developer {
-                        name 'Tomas Mikula'
-                    }
-                    developer {
-                        name 'Jordan Martinez'
-                    }
-                }
+mavenPublishing {
+    pom {
+        name = 'flowless'
+        packaging = 'jar'
+        description = 'Efficient VirtualFlow for JavaFX.'
+        url = 'https://github.com/FXMisc/Flowless/#flowless'
+   
+        scm {
+            url = 'scm:git@github.com:FXMisc/flowless.git'
+            connection = 'scm:git@github.com:FXMisc/Flowless.git'
+            developerConnection = 'scm:git@github.com:FXMisc/Flowless.git'
+        }
+   
+        licenses {
+            license {
+                name = 'The BSD 2-Clause License'
+                url = 'http://opensource.org/licenses/BSD-2-Clause'
+                distribution = 'repo'
             }
         }
+   
+        developers {
+            developer {
+                name = 'Tomas Mikula'
+            }
+            developer {
+                name = 'Jordan Martinez'
+            }
+            developer {
+                name = 'Jurgen Doll'
+            }
+       }
     }
 }
-
-uploadArchives.onlyIf { doUploadArchives }
 
 assemble.dependsOn fatJar
 
@@ -150,8 +142,4 @@ task getVersion {
     doLast {
         println version
     }
-}
-
-nexusStaging {
-    packageGroup = "org.fxmisc.flowless"
 }
