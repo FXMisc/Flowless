@@ -4,6 +4,7 @@ import java.util.ArrayList;
 import java.util.Collections;
 import java.util.List;
 import java.util.Optional;
+import java.util.OptionalInt;
 import java.util.function.Function;
 
 import javafx.beans.property.ObjectProperty;
@@ -428,10 +429,27 @@ public class VirtualFlow<T, C extends Cell<T, ?>> extends Region implements Virt
         layout();
 
         int firstVisible = getFirstVisibleIndex();
+        int lastVisible = getLastVisibleIndex();
+        if(!isCellVisible(firstVisible) || !isCellVisible(lastVisible)) {
+            // The visible range remembered from the last layout no longer matches the cells: the items
+            // changed and layout() could not bring the flow up to date, because hit() was called during
+            // a layout pass (layout() does nothing then).
+            OptionalInt first = cellPositioner.getFirstVisibleIndex();
+            if(first.isPresent()) {
+                firstVisible = first.getAsInt();
+                lastVisible = cellPositioner.getLastVisibleIndex().getAsInt();
+            } else {
+                // none of the displayed cells is left: fill the viewport from the item now at the old first
+                // index, until the next layout does it properly
+                int[] range = fillViewportFrom(Math.max(0, Math.min(firstVisible, items.size() - 1)));
+                firstVisible = range[0];
+                lastVisible = range[1];
+            }
+        }
+
         firstVisible = navigator.fillBackwardFrom0(firstVisible, lOff);
         C firstCell = cellPositioner.getVisibleCell(firstVisible);
 
-        int lastVisible = getLastVisibleIndex();
         lastVisible = navigator.fillForwardFrom0(lastVisible, lOff);
         C lastCell = cellPositioner.getVisibleCell(lastVisible);
 
@@ -440,14 +458,70 @@ public class VirtualFlow<T, C extends Cell<T, ?>> extends Region implements Virt
         } else if(lOff >= orientation.maxY(lastCell)) {
             return orientation.hitAfterCells(bOff, lOff - orientation.maxY(lastCell));
         } else {
-            for(int i = firstVisible; i <= lastVisible; ++i) {
-                C cell = cellPositioner.getVisibleCell(i);
+            // Binary search the displayed cells, in order, for the first that ends after lOff (the last
+            // cell does). Items inserted among the displayed ones since the last layout have no cell yet,
+            // so search the cells that are present rather than the item indices.
+            MemoizationList<C> cells = cellListManager.getLazyCellList();
+            List<C> present = cells.memoizedItems();
+            int lo = cells.getMemoizedCountBefore(firstVisible);
+            int hi = cells.getMemoizedCountBefore(lastVisible + 1) - 1;
+            while(lo < hi) {
+                int mid = (lo + hi) >>> 1;
+                C cell = present.get(mid);
+                if(!cell.getNode().isVisible()) {
+                    // a cell created for measurement, not placed: positions are not ordered, search linearly
+                    return hitLinearly(firstVisible, lastVisible, bOff, lOff);
+                }
                 if(lOff < orientation.maxY(cell)) {
+                    hi = mid;
+                } else {
+                    lo = mid + 1;
+                }
+            }
+            C cell = present.get(lo);
+            return orientation.cellHit(cells.indexOfMemoizedItem(lo), cell, bOff, lOff - orientation.minY(cell));
+        }
+    }
+
+    private VirtualFlowHit<C> hitLinearly(int firstVisible, int lastVisible, double bOff, double lOff) {
+        MemoizationList<C> cells = cellListManager.getLazyCellList();
+        for(int i = firstVisible; i <= lastVisible; ++i) {
+            Optional<C> present = cells.getIfMemoized(i);
+            if(present.isPresent()) {
+                C cell = present.get();
+                if(cell.getNode().isVisible() && lOff < orientation.maxY(cell)) {
                     return orientation.cellHit(i, cell, bOff, lOff - orientation.minY(cell));
                 }
             }
-            throw new AssertionError("unreachable code");
         }
+        throw new AssertionError("unreachable code");
+    }
+
+    private boolean isCellVisible(int itemIndex) {
+        return cellPositioner.getCellIfVisible(itemIndex).isPresent();
+    }
+
+    /**
+     * Places cells over the viewport starting with the given item at its start. If the items end before the
+     * viewport does, the last item is placed at the viewport's end instead, unless all the items fit, in which
+     * case the first item is placed at its start. Does not crop the cells, so it is safe during a layout pass.
+     *
+     * @return the indices of the first and last placed items
+     */
+    private int[] fillViewportFrom(int itemIndex) {
+        double length = sizeTracker.getViewportLength();
+        cellPositioner.placeStartAt(itemIndex, 0.0);
+        int first = itemIndex;
+        int last = navigator.fillForwardFrom0(itemIndex, length);
+        if (orientation.maxY(cellPositioner.getVisibleCell(last)) < length) {
+            cellPositioner.placeEndFromEnd(last, 0.0);
+            first = navigator.fillBackwardFrom0(last, 0.0);
+            if (orientation.minY(cellPositioner.getVisibleCell(first)) > 0.0) {
+                cellPositioner.placeStartAt(first, 0.0);
+                last = navigator.fillForwardFrom0(first, length);
+            }
+        }
+        return new int[] { first, last };
     }
 
     /**
