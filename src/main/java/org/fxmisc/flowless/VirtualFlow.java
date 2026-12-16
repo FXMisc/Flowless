@@ -458,15 +458,43 @@ public class VirtualFlow<T, C extends Cell<T, ?>> extends Region implements Virt
         } else if(lOff >= orientation.maxY(lastCell)) {
             return orientation.hitAfterCells(bOff, lOff - orientation.maxY(lastCell));
         } else {
-            for(int i = firstVisible; i <= lastVisible; ++i) {
-                // items inserted among the displayed ones since the last layout have no cell yet
-                Optional<C> cell = cellPositioner.getCellIfVisible(i);
-                if(cell.isPresent() && lOff < orientation.maxY(cell.get())) {
-                    return orientation.cellHit(i, cell.get(), bOff, lOff - orientation.minY(cell.get()));
+            // Binary search the displayed cells, in order, for the first that ends after lOff (the last
+            // cell does). Items inserted among the displayed ones since the last layout have no cell yet,
+            // so search the cells that are present rather than the item indices.
+            MemoizationList<C> cells = cellListManager.getLazyCellList();
+            List<C> present = cells.memoizedItems();
+            int lo = cells.getMemoizedCountBefore(firstVisible);
+            int hi = cells.getMemoizedCountBefore(lastVisible + 1) - 1;
+            while(lo < hi) {
+                int mid = (lo + hi) >>> 1;
+                C cell = present.get(mid);
+                if(!cell.getNode().isVisible()) {
+                    // a cell created for measurement, not placed: positions are not ordered, search linearly
+                    return hitLinearly(firstVisible, lastVisible, bOff, lOff);
+                }
+                if(lOff < orientation.maxY(cell)) {
+                    hi = mid;
+                } else {
+                    lo = mid + 1;
                 }
             }
-            throw new AssertionError("unreachable code");
+            C cell = present.get(lo);
+            return orientation.cellHit(cells.indexOfMemoizedItem(lo), cell, bOff, lOff - orientation.minY(cell));
         }
+    }
+
+    private VirtualFlowHit<C> hitLinearly(int firstVisible, int lastVisible, double bOff, double lOff) {
+        MemoizationList<C> cells = cellListManager.getLazyCellList();
+        for(int i = firstVisible; i <= lastVisible; ++i) {
+            Optional<C> present = cells.getIfMemoized(i);
+            if(present.isPresent()) {
+                C cell = present.get();
+                if(cell.getNode().isVisible() && lOff < orientation.maxY(cell)) {
+                    return orientation.cellHit(i, cell, bOff, lOff - orientation.minY(cell));
+                }
+            }
+        }
+        throw new AssertionError("unreachable code");
     }
 
     private boolean isCellVisible(int itemIndex) {

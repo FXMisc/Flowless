@@ -138,6 +138,44 @@ public class HitTest extends FlowlessTestBase {
     }
 
     @Test
+    public void hit_after_items_were_inserted_among_the_displayed_ones_and_one_was_measured() {
+        // getCell() creates a cell for an inserted item that is present but not placed, so the cells'
+        // positions are not in order: the hit falls back to searching them linearly
+        createFlow();
+        changeItemsAndHitDuringLayout(() -> {
+            items.addAll(53, Arrays.asList(-1, -2, -3));
+            flow.getCell(53);
+        }).forEach(this::assertHitsItsItem);
+    }
+
+    @Test
+    public void hit_is_on_the_cell_under_each_pixel() {
+        // cells of different heights, so a search over the cells must compare positions, not count rows
+        double[] heights = { 7, 30, 12, 45, 3, 20, 26, 9, 51, 14 };
+        items = FXCollections.observableArrayList();
+        for (int i = 0; i < 1000; ++i) {
+            items.add(i);
+        }
+        flow = VirtualFlow.createVertical(items, i -> {
+            Region region = new Region();
+            region.setPrefHeight(heights[i % heights.length]);
+            return Cell.wrapNode(region);
+        });
+        flow.resize(100, 300);
+        flow.layout();
+        flow.showAtOffset(500, -11.0);
+        flow.layout();
+
+        for (int y = 0; y < 300; ++y) {
+            VirtualFlowHit<Cell<Integer, Region>> hit = flow.hit(10, y);
+            assertTrue("hit at " + y + " should be on a cell", hit.isCellHit());
+            Region node = hit.getCell().getNode();
+            assertTrue("cell " + hit.getCellIndex() + " should be under " + y,
+                    node.getLayoutY() <= y && y < node.getLayoutY() + node.getHeight());
+        }
+    }
+
+    @Test
     public void hit_after_layout_once_the_items_changed_during_layout() {
         createFlow();
         changeItemsAndHitDuringLayout(() -> items.remove(45, 70));
