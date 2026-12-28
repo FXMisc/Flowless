@@ -1,5 +1,10 @@
 # Change Log
 
+## [v0.7.6](https://github.com/FXMisc/Flowless/tree/v0.7.6) (2026-12-28)
+[Full Changelog](https://github.com/FXMisc/Flowless/compare/v0.7.5...v0.7.6)
+
+- Fix hit stale visible cells [\#140](https://github.com/FXMisc/Flowless/pull/140) ([Jugen](https://github.com/Jugen))
+
 ## [v0.7.5](https://github.com/FXMisc/Flowless/tree/v0.7.5) (2026-12-08)
 [Full Changelog](https://github.com/FXMisc/Flowless/compare/v0.7.4...v0.7.5)
 
