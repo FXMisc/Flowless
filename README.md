@@ -77,7 +77,7 @@ Include Flowless in your project
 | :---------:         | :---------: | :-----: |
 | org.fxmisc.flowless | flowless    | 0.7.6   |
 
-[![Maven Central](https://maven-badges.herokuapp.com/maven-central/org.fxmisc.flowless/flowless/badge.svg)](https://maven-badges.herokuapp.com/maven-central/org.fxmisc.flowless/flowless)
+[![Maven Central](https://img.shields.io/maven-central/v/org.fxmisc.flowless/flowless)](https://central.sonatype.com/artifact/org.fxmisc.flowless/flowless)
 
 #### Gradle example
 
